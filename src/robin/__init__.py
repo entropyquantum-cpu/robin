@@ -20,6 +20,9 @@ from .model import (
     singlet_probability,
     singlet_yield,
     anisotropy,
+    liouvillian,
+    singlet_probability_relaxed,
+    singlet_yield_relaxed,
 )
 
 __version__ = "0.1.0.dev0"
@@ -31,5 +34,8 @@ __all__ = [
     "singlet_probability",
     "singlet_yield",
     "anisotropy",
+    "liouvillian",
+    "singlet_probability_relaxed",
+    "singlet_yield_relaxed",
     "__version__",
 ]

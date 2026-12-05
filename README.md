@@ -19,9 +19,10 @@ That angle-dependent *singlet yield* is the compass signal.
    the singlet probability P_S(t), packed several to a circuit, and
 3. compare what a real noisy quantum processor reports with the exact answer.
 
-Status: **work in progress, built in public.**  The exact solver and the
-circuits work and are tested; noisy-simulator studies and IBM hardware runs
-come next.  Nothing here has run on quantum hardware yet.
+Status: **work in progress, built in public.**  The exact solver, the
+circuits, the yield estimator and a noisy-simulator study work and are
+tested.  Nothing here has run on quantum hardware yet; the first hardware job
+(8 circuits, 24 points) is prepared in `hardware/compass_job.json`.
 
 ## Why
 
@@ -72,6 +73,30 @@ are measured.  A one-nucleus copy compiles to at most 5 CX gates.
 Three copies fit on a 12-qubit ring as three 4-qubit lines, so one circuit
 gives three (angle, time) points.
 
+`method="stepped"` splits the exact propagator into equal, barrier-fenced
+steps (two CX each for an axial nucleus), so the circuit - and the chip's
+noise - grows with time, the way spin relaxation accumulates in a real
+radical pair.  `robin.experiment.fit_relaxation` then fits one electron
+relaxation rate to the measured curve: the chip's "equivalent relaxation".
+
+## Getting the yield from a dozen samples
+
+The yield is a time integral of P_S(t) against the recombination kernel
+k exp(-kt).  Sampling P_S at quantiles of the recombination time fails when
+the spins oscillate faster than the pair decays (errors of 0.05-0.2 with up to
+24 samples for a = 10, k = 0.1).  `robin.quadrature` instead uses the fact
+that every frequency in P_S(t) is bounded by a number read off the
+Hamiltonian's norms, and picks weights on a uniform time grid so that the
+sum reproduces the kernel's Fourier transform k^2/(k^2 + w^2) for every
+allowed frequency.  For a = 10, k = 1 twelve samples give the yield to within
+0.003 (kernel error bound 0.006).  For slow recombination (k = 0.1) no dozen
+samples can do it - that regime needs more points or another method.
+
+Electron-spin relaxation is included in the exact solver
+(`singlet_yield_relaxed`, Liouville space).  It kills the compass once the
+relaxation rate approaches the recombination rate: for a = 10, k = 0.1 the
+contrast falls from 0.238 to 0.074 at relaxation rate 0.1 and 0.023 at 0.3.
+
 ## Usage
 
 ```python
@@ -100,8 +125,23 @@ So far (exact simulation only):
   to 1e-10 (exact propagator) and 2e-3 (60 Trotter steps), statevector
   simulation.
 
-Noisy-simulator and hardware numbers will be added here, each labelled with
-where it was measured.
+* yield estimator (exact P_S values, 12 samples): a = 10, k = 1 gives
+  0.5168 / 0.3990 at 0 / 90 degrees vs exact 0.5192 / 0.4009.
+
+Noisy simulator (qiskit-aer with the noise model of a fake IBM Heron
+backend; each circuit compiled separately at optimisation level 3 with ALAP
+idle scheduling; 8 circuits x 4096 shots; **not hardware**), one axial
+nucleus, exact-propagator circuits (13-15 two-qubit gates per 12-qubit circuit):
+
+| backend model | a, k | P_S mean abs. error | yield 0 deg | yield 90 deg | contrast (exact) |
+|---|---|---|---|---|---|
+| FakeKingston | 10, 1 | 0.010 | 0.514 (0.519) | 0.395 (0.401) | 0.119 (0.118) |
+| FakeFez | 10, 1 | 0.012 | 0.508 (0.519) | 0.393 (0.401) | 0.115 (0.118) |
+| FakeKingston | 5, 0.5 | 0.012 | 0.506 (0.519) | 0.350 (0.355) | 0.156 (0.165) |
+
+Fake-backend noise models have been optimistic compared with real IBM
+hardware in my earlier experiments, so the hardware numbers will be the real
+test.  They will be added here, labelled with the QPU they ran on.
 
 ## License
 

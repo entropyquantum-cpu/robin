@@ -150,6 +150,51 @@ def singlet_yield(pair: RadicalPair, theta: float, phi: float = 0.0, k: float | 
     return float(np.sum(np.abs(P) ** 2 * k**2 / (k**2 + dE**2)) / M)
 
 
+def liouvillian(pair: RadicalPair, theta: float, relax_rate: float = 0.0, phi: float = 0.0) -> np.ndarray:
+    """Liouville-space generator (column-stacking vec) with electron-spin relaxation.
+
+    Each electron spin feels isotropic random fields: Pauli dissipators X, Y, Z
+    with rate relax_rate / 4 each, so its Bloch vector decays as
+    exp(-relax_rate * t), i.e. T1 = T2 = 1 / relax_rate.  Nuclei do not relax
+    (their relaxation is far slower).
+    """
+    H = pair.hamiltonian(theta, phi)
+    d = pair.dim
+    Id = np.eye(d)
+    L = -1j * (np.kron(Id, H) - np.kron(H.T, Id))
+    if relax_rate > 0:
+        g = relax_rate / 4
+        for e in (0, 1):
+            for S in SPIN:
+                A = pair._op(2 * S, e)  # Pauli on electron e
+                L += g * (np.kron(A.conj(), A) - np.kron(Id, Id))  # A^2 = 1
+    return L
+
+
+def singlet_probability_relaxed(pair: RadicalPair, theta: float, times, relax_rate: float, phi: float = 0.0) -> np.ndarray:
+    """P_S(t) with electron-spin relaxation (exact, Liouville space)."""
+    from scipy.linalg import expm
+
+    L = liouvillian(pair, theta, relax_rate, phi)
+    rho0 = pair.initial_state().reshape(-1, order="F")
+    ps_vec = pair.singlet_projector().reshape(-1, order="F")
+    out = []
+    for t in np.atleast_1d(np.asarray(times, dtype=float)):
+        rho = expm(L * t) @ rho0
+        out.append(float(np.real(np.vdot(ps_vec, rho))))
+    return np.array(out)
+
+
+def singlet_yield_relaxed(pair: RadicalPair, theta: float, relax_rate: float, phi: float = 0.0, k: float | None = None) -> float:
+    """Phi_S = k Tr[P_S (k - L)^-1 rho0] with electron-spin relaxation."""
+    k = pair.k if k is None else k
+    L = liouvillian(pair, theta, relax_rate, phi)
+    rho0 = pair.initial_state().reshape(-1, order="F")
+    ps_vec = pair.singlet_projector().reshape(-1, order="F")
+    x = np.linalg.solve(k * np.eye(L.shape[0]) - L, rho0)
+    return float(np.real(k * np.vdot(ps_vec, x)))
+
+
 def anisotropy(pair: RadicalPair, thetas: Sequence[float] | None = None, phi: float = 0.0, k: float | None = None):
     """Compass contrast: (max - min) of the singlet yield over field angles.
 

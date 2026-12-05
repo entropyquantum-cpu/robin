@@ -152,6 +152,20 @@ def append_copy(
             H, idx = _local_block(pair, e, point.theta, point.phi)
             U = expm(-1j * H * point.t)
             _apply_block(qc, U, [eq] + [q[f"n{j}"] for j in idx], f"U{e+1}")
+    elif method == "stepped":
+        # exact propagator split into equal steps separated by barriers, so the
+        # gate count (and the hardware noise) grows linearly with t, like spin
+        # relaxation in a real radical pair.  trotter_steps = number of steps.
+        m = max(1, int(trotter_steps))
+        blocks = []
+        for e, eq in ((0, e1), (1, e2)):
+            H, idx = _local_block(pair, e, point.theta, point.phi)
+            blocks.append((expm(-1j * H * point.t / m), [eq] + [q[f"n{j}"] for j in idx], f"U{e+1}"))
+        for s in range(m):
+            for U, qs, lab in blocks:
+                _apply_block(qc, U, qs, lab)
+            if s < m - 1:
+                qc.barrier(list(qubits))
     elif method == "trotter":
         dt = point.t / trotter_steps
         hz = _single_spin_h(pair, point.theta, point.phi)
@@ -164,7 +178,7 @@ def append_copy(
                 eq = e1 if n.electron == 0 else e2
                 _apply_block(qc, Uhf[j], [eq, q[f"n{j}"]], "HF")
     else:
-        raise ValueError("method must be 'exact' or 'trotter'")
+        raise ValueError("method must be 'exact', 'stepped' or 'trotter'")
     qc.barrier(list(qubits))
     qc.cx(e1, e2)
     qc.h(e1)
@@ -189,7 +203,8 @@ def packed_circuit(
     clbits = []
     for i, pt in enumerate(points):
         qubits = list(range(i * w, (i + 1) * w))
-        q = append_copy(qc, pair, pt, qubits, method, trotter_steps)
+        steps = trotter_steps(pt) if callable(trotter_steps) else trotter_steps
+        q = append_copy(qc, pair, pt, qubits, method, steps)
         qc.measure(q["e1"], 2 * i)
         qc.measure(q["e2"], 2 * i + 1)
         clbits.append((2 * i, 2 * i + 1))
