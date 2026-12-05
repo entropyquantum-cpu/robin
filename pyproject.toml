@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robin"
+version = "0.1.0.dev0"
+description = "Radical-pair magnetoreception (the avian quantum compass model) on qubits: exact reference solver, circuits, and analysis."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "qiskit>=1.0"]
+
+[project.optional-dependencies]
+sim = ["qiskit-aer>=0.13"]
+test = ["pytest>=7", "qiskit-aer>=0.13"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
