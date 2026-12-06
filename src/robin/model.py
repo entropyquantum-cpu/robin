@@ -173,16 +173,16 @@ def liouvillian(pair: RadicalPair, theta: float, relax_rate: float = 0.0, phi: f
 
 def singlet_probability_relaxed(pair: RadicalPair, theta: float, times, relax_rate: float, phi: float = 0.0) -> np.ndarray:
     """P_S(t) with electron-spin relaxation (exact, Liouville space)."""
-    from scipy.linalg import expm
-
     L = liouvillian(pair, theta, relax_rate, phi)
     rho0 = pair.initial_state().reshape(-1, order="F")
     ps_vec = pair.singlet_projector().reshape(-1, order="F")
-    out = []
-    for t in np.atleast_1d(np.asarray(times, dtype=float)):
-        rho = expm(L * t) @ rho0
-        out.append(float(np.real(np.vdot(ps_vec, rho))))
-    return np.array(out)
+    # one eigendecomposition serves every time point
+    lam, R = np.linalg.eig(L)
+    c = np.linalg.solve(R, rho0)
+    left = ps_vec.conj() @ R
+    ts = np.atleast_1d(np.asarray(times, dtype=float))
+    vals = (left * c)[None, :] * np.exp(np.outer(ts, lam))
+    return np.real(vals.sum(axis=1))
 
 
 def singlet_yield_relaxed(pair: RadicalPair, theta: float, relax_rate: float, phi: float = 0.0, k: float | None = None) -> float:

@@ -1,10 +1,18 @@
 {
+ "config": "exact",
  "model": {
-  "a": 10.0,
+  "nuclei": [
+   [
+    "axial",
+    10.0,
+    0
+   ]
+  ],
   "k": 1.0,
-  "omega": 1.0,
-  "nuclei": "one axial nucleus on electron 1"
+  "omega": 1.0
  },
+ "method": "exact",
+ "step_dt": null,
  "thetas": [
   0.0,
   1.5707963267948966

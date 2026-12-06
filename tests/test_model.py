@@ -48,6 +48,22 @@ def test_probabilities_bounded():
     assert ps.min() >= -1e-12 and ps.max() <= 1 + 1e-12
 
 
+def test_relaxed_solver_reduces_to_unitary_and_kills_compass():
+    from robin import singlet_probability_relaxed, singlet_yield_relaxed
+
+    p = RadicalPair(nuclei=(Nucleus.axial(10.0),), k=1.0)
+    t = [0.0, 0.5, 2.0, 4.4]
+    assert np.allclose(singlet_probability_relaxed(p, 0.4, t, 0.0), singlet_probability(p, 0.4, t), atol=1e-9)
+    assert singlet_yield_relaxed(p, 0.4, 0.0) == pytest.approx(singlet_yield(p, 0.4), abs=1e-9)
+    # long times with relaxation: fully mixed electrons -> P_S = 1/4
+    assert singlet_probability_relaxed(p, 0.4, [200.0], 0.5)[0] == pytest.approx(0.25, abs=1e-6)
+    c0 = singlet_yield_relaxed(p, 0.0, 0.0) - singlet_yield_relaxed(p, np.pi / 2, 0.0)
+    c1 = singlet_yield_relaxed(p, 0.0, 0.3) - singlet_yield_relaxed(p, np.pi / 2, 0.3)
+    c2 = singlet_yield_relaxed(p, 0.0, 3.0) - singlet_yield_relaxed(p, np.pi / 2, 3.0)
+    assert c0 > c1 > abs(c2)
+    assert abs(c2) < 1e-3
+
+
 def test_yield_symmetric_under_field_reversal():
     p = RadicalPair(nuclei=(Nucleus.axial(10.0),), k=0.1)
     assert singlet_yield(p, 0.3) == pytest.approx(singlet_yield(p, np.pi - 0.3))

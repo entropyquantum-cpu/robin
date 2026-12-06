@@ -11,7 +11,8 @@ This package provides
 - :mod:`robin.model`   exact classical reference (Hamiltonian, singlet
   probability P_S(t), singlet yield, compass anisotropy),
 - :mod:`robin.circuits` quantum circuits whose measured bits give P_S(t),
-- :mod:`robin.analysis` turning measured counts into P_S, yields and errors.
+- :mod:`robin.analysis` turning measured counts into P_S, yields and errors,
+- :mod:`robin.noise`     which noise channels the compass signal tolerates.
 """
 from .model import (
     RadicalPair,
@@ -24,6 +25,7 @@ from .model import (
     singlet_probability_relaxed,
     singlet_yield_relaxed,
 )
+from .noise import Noise, contrast, half_contrast_rate, tolerance_curve, fit_noise
 
 __version__ = "0.1.0.dev0"
 
@@ -37,5 +39,10 @@ __all__ = [
     "liouvillian",
     "singlet_probability_relaxed",
     "singlet_yield_relaxed",
+    "Noise",
+    "contrast",
+    "half_contrast_rate",
+    "tolerance_curve",
+    "fit_noise",
     "__version__",
 ]

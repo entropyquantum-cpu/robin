@@ -35,8 +35,13 @@ class CompassExperiment:
     step_dt: float | None = None  # for method="stepped": time per exact step
 
     @staticmethod
-    def build(pair: RadicalPair, thetas: Sequence[float], n_times: int = 12, copies_per_circuit: int = 3,
-              method: str = "exact", step_dt: float | None = None):
+    def build(pair: RadicalPair, thetas: Sequence[float], n_times: int = 12, copies_per_circuit: int | None = None,
+              method: str = "exact", step_dt: float | None = None, max_qubits: int = 12):
+        """copies_per_circuit defaults to as many copies as fit in max_qubits."""
+        from .circuits import copy_width
+
+        if copies_per_circuit is None:
+            copies_per_circuit = max(1, max_qubits // copy_width(pair))
         quad = quadrature_for(pair, n_times)
         exp = CompassExperiment(pair, list(thetas), quad, copies_per_circuit, method=method, step_dt=step_dt)
         exp.points = [Point(th, float(t)) for th in exp.thetas for t in quad.times]
@@ -114,16 +119,28 @@ def fit_relaxation(exp: CompassExperiment, ps: Sequence[float], rates=None) -> d
     """
     from .model import singlet_probability_relaxed, singlet_yield_relaxed
 
+    from scipy.optimize import minimize_scalar
+
     ps = np.asarray(ps, dtype=float)
     if rates is None:
-        rates = np.concatenate([[0.0], np.geomspace(1e-3, 3.0, 60)])
-    best = None
-    for r in rates:
-        model = np.array([singlet_probability_relaxed(exp.pair, p.theta, [p.t], r)[0] for p in exp.points])
-        sse = float(np.sum((model - ps) ** 2))
-        if best is None or sse < best[1]:
-            best = (float(r), sse, model)
-    r, sse, model = best
+        rates = np.concatenate([[0.0], np.geomspace(1e-3, 3.0, 40)])
+
+    def model(r):
+        return np.concatenate([singlet_probability_relaxed(exp.pair, th, exp.quadrature.times, r)
+                               for th in exp.thetas])
+
+    def sse(r):
+        return float(np.sum((model(r) - ps) ** 2))
+
+    grid = [(sse(r), float(r)) for r in rates]
+    i = int(np.argmin([g[0] for g in grid]))
+    lo = rates[max(0, i - 1)]
+    hi = rates[min(len(rates) - 1, i + 1)]
+    best_sse, r = grid[i]
+    if hi > lo:
+        opt = minimize_scalar(sse, bounds=(lo, hi), method="bounded", options={"xatol": 1e-6})
+        if opt.fun < best_sse:
+            best_sse, r = float(opt.fun), float(opt.x)
     ys = [singlet_yield_relaxed(exp.pair, th, r) for th in exp.thetas]
-    return {"rate": r, "rms": float(np.sqrt(sse / len(ps))), "model_yields": ys,
+    return {"rate": r, "rms": float(np.sqrt(best_sse / len(ps))), "model_yields": ys,
             "model_contrast": float(ys[0] - ys[-1])}

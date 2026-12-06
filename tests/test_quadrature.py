@@ -64,6 +64,37 @@ def test_ps_from_counts_roundtrip():
     assert ps.tolist() == [1, 1, 1, 0, 0, 0]
 
 
+def test_two_nucleus_experiment_packs_two_copies():
+    pair = RadicalPair(nuclei=(Nucleus.axial(6.0), Nucleus.from_diag(0.5, 0.5, 2.0, electron=1)), k=1.0)
+    exp = CompassExperiment.build(pair, [0.0, np.pi / 2], n_times=8)
+    assert exp.copies_per_circuit == 2 and exp.n_circuits == 8
+    assert all(qc.num_qubits == 12 for qc, _ in exp.circuits())
+
+
+def test_fit_relaxation_recovers_rate():
+    from robin import singlet_probability_relaxed
+    from robin.experiment import fit_relaxation
+
+    pair = RadicalPair(nuclei=(Nucleus.axial(10.0),), k=1.0)
+    exp = CompassExperiment.build(pair, [0.0, np.pi / 2], n_times=12)
+    true_r = 0.05
+    ps = np.concatenate([singlet_probability_relaxed(pair, th, exp.quadrature.times, true_r) for th in exp.thetas])
+    fit = fit_relaxation(exp, ps)
+    assert fit["rate"] == pytest.approx(true_r, rel=0.1)
+    assert fit["rms"] < 1e-3
+
+
+def test_stepped_method_matches_exact():
+    from qiskit.quantum_info import Statevector
+
+    pair = RadicalPair(nuclei=(Nucleus.axial(10.0),), k=1.0)
+    exp = CompassExperiment.build(pair, [0.0, np.pi / 2], n_times=3, method="stepped", step_dt=0.5)
+    qc, clbits = exp.circuits()[1]
+    pr = Statevector(qc.remove_final_measurements(inplace=False)).probabilities_dict()
+    got = [sum(v for b, v in pr.items() if b[-1 - (4 * i + 2)] == "1" and b[-1 - (4 * i + 3)] == "1") for i in range(3)]
+    assert np.allclose(got, exp.exact_ps()[3:6], atol=1e-9)
+
+
 def test_depolarised_correction_inverts_model():
     p_ideal = np.array([1.0, 0.3, 0.0])
     f = 0.8
