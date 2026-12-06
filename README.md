@@ -189,7 +189,8 @@ coupling along x and z dephasing becomes exactly as harmful as relaxation.
 Nuclear-spin noise is tolerated in every case, and with slow recombination
 (k = 0.1) nuclear noise and axial dephasing even raise the contrast slightly
 (by up to 2.6% at r = 0.3).  Electron noise that does not commute with the
-coupling halves the signal at r of roughly k / 5.
+coupling halves the signal at a rate below the recombination rate k: about
+k / 5.5 for k = 1 and k / 2 for k = 0.1.
 
 This also explains the stepped-circuit numbers above.  A multi-channel fit
 (`robin.noise.fit_noise`, `benchmarks/noise_fit_stepped.py`) of the same FakeKingston
